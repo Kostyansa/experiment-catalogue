@@ -27,40 +27,46 @@ by memory. Folders encode hierarchy well but are poor at expressing cross-cuttin
 
 ## Metadata Size and Storage Footprint
 
-**Question:** How big will metadata be for 10,000 files, and could it significantly increase
-the size of the data?
+**Question:** How big will metadata be for 10,000 experiments with about 100 MB of data,
+and could it significantly increase the size of the data?
 
-**Answer:** No, not if hand-maintained metadata and per-file technical index data are kept
-separate. Per-file index rows are compact, and the index is a rebuildable cache:
+**Answer:** At this scale the average experiment is only ~10 KB, so metadata is not
+negligible relative to the data and must be kept sparse. Authoritative sidecar manifests
+hold only durable identity and user metadata; derived/technical fields and the file
+inventory live in a rebuildable SQLite index:
 
-| Item | Typical size | For 10,000 files |
+| Item | Policy | Estimate for 10,000 experiments |
 | --- | --- | --- |
-| Experiment manifest (YAML, metadata only, no file list) | 1–5 KB per experiment | ~0.1–0.5 MB for 100 experiments |
-| File row in SQLite index (path, size, mtime, role, experiment ID + indexes) | ~250–500 B per file | ~2.5–5 MB |
-| Optional SHA-256 checksum per file (computed on demand) | 32 B + row overhead | ~0.4–0.8 MB |
-| Generated JSON/YAML file inventory (only when exporting a bundle) | ~150–300 B per file | ~1.5–3 MB |
-| Full-text index (names, notes, capped extracted text) | Depends on text volume | Usually a few MB or less |
+| Sparse sidecar manifest (`experiment.yaml`) | Stable ID + user-authored metadata only; no file lists or derived fields | Minimal ~60–200 B → ~0.6–2 MB; enriched ~0.5–1.5 KB → ~5–15 MB if every experiment is annotated |
+| SQLite experiment rows | Derived cache for search/display | ~200–400 B each incl. indexes → ~2–4 MB |
+| SQLite file rows | Relative paths, integer timestamps, minimal columns | ~150–300 B per file incl. indexes → ~1.5–3 MB for 10k files; scales linearly with file count |
+| Full-text index | Not used in the MVP; simple search uses SQL `LIKE` | 0 in MVP |
+| File inventories / checksums in manifests | Not stored in the MVP | 0 |
 
-For comparison, 10,000 files averaging 100 KB already represent about 1 GB of data; a
-~5 MB index is under 0.5% of that. At 1 MB per file (10 GB total) it is under 0.05%.
-SQLite handles millions of rows without difficulty, so 10,000 files is small by database
-standards.
+With sparse manifests and one file per experiment, the typical logical footprint is
+roughly 4–9 MB, a few percent of the 100 MB data. Caveats:
+
+- If experiments contain many files (e.g. 100,000 files total), per-file rows dominate
+  (~15–30 MB); keep rows compact and revisit the storage format if file counts are much
+  higher than experiment counts.
+- 10,000 tiny sidecar files can occupy more allocated disk space than their logical size
+  on filesystems with large allocation units; validate this during implementation.
 
 Design rules that keep metadata growth bounded:
 
-- **Separate authoritative metadata from the derived index.** Experiment manifests (or a
-  small backed-up catalog database) hold hand-maintained metadata; the SQLite per-file
-  index is disposable and can be rebuilt by scanning.
-- **Keep generated file inventories out of hand-edited manifests** unless exporting a
-  self-contained bundle. This avoids duplication, merge conflicts, and version-control
-  bloat.
-- **Treat checksums as optional and lazy.** Use path + size + mtime for incremental
-  scanning; compute SHA-256 only when verifying integrity, preparing data, or in a
-  background policy. Hashing every file on every scan would cost I/O, not just space.
-- **Do not store file contents.** Index only names and metadata; for documents, cap
-  extracted full-text snippets and skip large binaries by default.
+- **Keep sidecar manifests sparse.** Store only stable identity and user-authored
+  metadata in manifests; recompute derived fields on scan/extraction instead of writing
+  them to disk.
+- **Separate authoritative metadata from the derived index.** The SQLite index is
+  disposable and can be rebuilt by scanning and extraction.
+- **Keep generated file inventories and checksums out of manifests.** In the MVP,
+  checksums are not stored; file inventory lives only in the index.
+- **Avoid duplicate search indexes.** At 10,000 experiments, simple `LIKE` queries over
+  the metadata and file tables are sufficient; add full-text indexing post-MVP only if
+  needed.
 - **Store as much as possible at experiment level.** Per-file rows should carry only
-  technical fields and role/relationship pointers.
+  technical fields and role pointers, using relative paths.
+- **Do not store file contents.** Index only names and metadata; cap any extracted text.
 - **Exclude the index/cache from backups and version control** when desired; rebuilding it
   should be cheap and safe.
 
@@ -74,9 +80,10 @@ useful automatically; human input is optional, incremental, and requested only w
 adds value.
 
 For the MVP, automatic metadata generation covers the baseline: filesystem discovery,
-automatic draft records, basic sidecar/header extraction, and manual overrides with
-field-level provenance. Capture-at-source helpers, watched intake folders, derived
-records, templates, bulk editing, and readiness profiles are post-MVP (see **MVP Scope**).
+automatic draft records, CSV header/table extraction, loading existing sidecar manifests,
+and manual overrides with field-level provenance. Capture-at-source helpers, watched
+intake folders, derived records, templates, bulk editing, readiness profiles, and
+extractors for formats other than CSV are post-MVP (see the MVP proposal).
 
 ### Minimum automatic record
 
@@ -145,82 +152,16 @@ completed via suggestions, templates, or bulk edits.
 
 ## MVP Scope
 
-The MVP is fixed to the following three capabilities. Anything not listed here is
-deferred and tracked in **Post-MVP Functionality**.
+The MVP is defined in a separate proposal:
+[Experiment Catalog MVP](experiment-catalog-mvp.md), where the MVP decisions are recorded.
+It is a desktop GUI application covering:
 
-### 1. Cataloging and file import
+1. Cataloging and file import (every folder, including nested folders, is an experiment;
+   authoritative metadata in sidecar manifests)
+2. Automatic metadata generation (CSV extraction, sidecar loading, field provenance)
+3. Simple search (keyword and exact ID lookup)
 
-- **Experiment records:** create and maintain records with a stable ID, core fields
-  (title, description, status, tags, notes, timestamps, owner), and optional custom
-  fields.
-- **Import existing data:** scan or register one or more data roots and detect experiment
-  folders; support sidecar manifests (`experiment.yaml`) when present, and import legacy
-  folders that have none.
-- **Non-destructive:** files stay in place; the catalog never moves, renames, or modifies
-  source files during import or scanning.
-- **File inventory:** index each imported file (path, size, mtime, type, inferred role)
-  under its experiment; an incremental rescan picks up added, changed, missing, and moved
-  files.
-- **Storage:** authoritative experiment metadata in human-readable per-experiment
-  manifests; per-file rows in a rebuildable SQLite index.
-- **Manual edits:** records can be corrected or enriched at any time; each field tracks
-  whether its value is automatic, inferred, or manual.
-
-**Acceptance criteria**
-
-- Pointing the catalog at a folder tree produces a browsable list of imported experiments
-  and their files with no preparatory cleanup.
-- A catalog entry can be created, viewed, edited, and removed from the catalog without
-  deleting or touching data files.
-- Rescanning updates the index without creating duplicate records and does not overwrite
-  manual edits.
-
-### 2. Automatic metadata generation
-
-- **Draft records on import:** automatically generate stable ID, location, timestamps,
-  owner, file count, total size, file types, inferred file roles, and text from
-  README/notes or existing manifests.
-- **Basic extraction:** read metadata from existing sidecars and common file headers
-  (YAML/JSON/XML, tabular headers, instrument logs supported by built-in parsers).
-- **Field-level provenance:** every generated value records its source (scan, extractor,
-  manual edit); inferred values stay marked as inferred until confirmed or overridden.
-- **No mandatory form:** no metadata form is required to create a record; missing
-  information is reported as completeness rather than blocking import.
-- **Refresh safely:** rescanning updates automatically derived fields while preserving
-  manual overrides.
-
-**Acceptance criteria**
-
-- Importing an unannotated experiment folder produces a useful record without any user
-  input.
-- Every field shows where its value came from, and manual edits survive rescans.
-- Metadata footprint stays within the estimates in "Metadata Size and Storage Footprint".
-
-### 3. Simple search
-
-- **Keyword search:** case-insensitive search across experiment ID, title, description,
-  tags, notes, and file names/paths.
-- **Direct lookup:** exact search by experiment ID (or alias), plus a plain list of all
-  cataloged experiments when the query is empty.
-- **Readable results:** each hit shows ID, title, date, path, and a short match context.
-- **Deliberately limited:** no query language, boolean operators, facets, saved searches,
-  or numeric range filters in the MVP.
-
-**Acceptance criteria**
-
-- A keyword query returns relevant matching experiments/files in a single call.
-- Exact ID lookup keeps working after a folder is moved and rescanned (stable IDs).
-
-### Out of scope for MVP (post-MVP)
-
-- **Advanced search/filtering:** structured queries, AND/OR/NOT, facets, saved smart
-  collections, range filters, timeline/board/lineage views.
-- **Data preparation:** staging/export bundles, readiness checks, batch actions, format
-  conversion, checksums for all files, derived-artifact tracking.
-- **Broader automation:** capture-at-source helpers, watched intake folders, derived
-  records, templates/presets, bulk edit, audit history, plugins.
-- **Additional interfaces:** anything beyond the chosen MVP interface (e.g. local web UI
-  views).
+Everything else is deferred and tracked in **Post-MVP Functionality** below.
 
 ## Post-MVP Functionality
 
@@ -269,20 +210,15 @@ The following functionality is proposed for later phases and is not part of the 
 - Interoperability imports/exports (CSV, JSON, YAML) and optional local web UI over the
   same core.
 
-## Open Questions
+## Open Questions (Post-MVP)
 
-1. What kinds of experimental data and file formats are involved, and how large are the
-   typical experiments and collections?
-2. Should authoritative metadata live primarily beside the data (sidecar manifests) or in
-   a separate catalog store backed up with the project? The hybrid approach above is
-   recommended, but the balance can shift toward either side.
-3. Which instruments/acquisition tools could write or already emit metadata (sidecars,
-   headers, logs), and can a helper command or script wrapper be introduced into the
-   experiment workflow?
-4. Which readiness profiles matter first (e.g. "ready for analysis", "ready for sharing
+1. Which instruments/acquisition tools should be supported after CSV (custom extractors,
+   capture helpers, watched intake folders)?
+2. Which readiness profiles matter first (e.g. "ready for analysis", "ready for sharing
    or publication"), and what should each require?
-5. What is the preferred first interface: Python API/CLI, or a graphical UI?
-6. Are there existing conventions to honor (folder naming, manifest files, ELN/LIMS
-   exports, instrument metadata formats)?
-7. What does "preparing data" usually mean in practice: copying to a staging folder,
+3. What does "preparing data" usually mean in practice: copying to a staging folder,
    converting formats, assembling analysis inputs, or something else?
+4. Which post-MVP GUI views and search capabilities are most valuable (filters/facets,
+   timeline, lineage, batch actions)?
+5. Which post-MVP interfaces should come next alongside the desktop GUI (CLI, Python API,
+   local web UI)?
