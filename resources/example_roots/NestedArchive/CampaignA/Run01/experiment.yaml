@@ -1,0 +1,12 @@
+schema: 1
+id: ARCH-20261201-run01
+aliases:
+  - campaign-a-first-run
+title: Baseline optical reading
+description: Synthetic baseline readings for campaign A.
+status: complete
+tags:
+  - baseline
+  - optics
+custom_fields:
+  instrument: demo-meter
