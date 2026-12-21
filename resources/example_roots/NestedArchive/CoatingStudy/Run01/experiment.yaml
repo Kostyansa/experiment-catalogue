@@ -1,5 +1,9 @@
 schema: 1
 id: ARCH-20261202-coatingstudy-run01
+created_at: '2026-12-21T12:15:19+00:00'
+updated_at: '2026-12-21T12:15:19+00:00'
+aliases:
+- coatingstudy-baseline
 title: Surface coating study · XPS run 01
 status: complete
 tags:
@@ -7,5 +11,3 @@ tags:
 - xps
 custom_fields:
   method: XPS
-aliases:
-- coatingstudy-baseline
