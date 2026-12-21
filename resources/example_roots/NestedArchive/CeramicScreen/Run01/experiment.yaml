@@ -1,0 +1,11 @@
+schema: 1
+id: ARCH-20261201-ceramicscreen-run01
+title: Ceramic screening · IR run 01
+status: complete
+tags:
+- ceramicscreen
+- ir
+custom_fields:
+  method: IR
+aliases:
+- ceramicscreen-baseline

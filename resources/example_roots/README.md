@@ -1,17 +1,20 @@
 # Example data roots
 
-These files contain synthetic measurements for exploring Experiment Catalog.
-Add either directory as a data root in the desktop app.
+These roots contain synthetic materials-characterization measurements for
+exploring Experiment Catalog. They are illustrative, not reference spectra.
 
-| Root | Layout | What to explore |
+| Root | Layout | Experiments |
 | --- | --- | --- |
-| `LegacyFlat` | Flat experiment folders without manifests | Automatic IDs, CSV facts, and README descriptions |
-| `NestedArchive` | Campaign folders containing runs and repeats | Nested experiments, existing manifests, tags, aliases, and mixed CSV delimiters |
+| `LegacyFlat` | Related ceramic specimens in flat folders, with README descriptions and no initial manifests | 12 |
+| `NestedArchive` | Ceramic screening, coating and polymer campaigns with individual runs, some with YAML metadata and aliases | 13 |
 
-Every folder, including the root and intermediate campaign folders, becomes an
-experiment. Files belong to the folder that directly contains them.
+Counts include the root and intermediate campaign folders. Each folder is an
+experiment and owns only its directly contained files.
 
-The first scan creates `experiment.yaml` files in folders without manifests and
-may update existing manifests. Copy the example root to a temporary directory
-before importing if you want to keep the repository unchanged. The catalog index
-is stored in the application's catalog home.
+The examples include IR, PXRD, Raman, DCS and XPS CSV measurements. Some nested
+files use semicolon delimiters to exercise CSV detection.
+
+Copy either root to a temporary directory, then add the copy as a data root in
+the desktop app. Scanning creates or updates `experiment.yaml` files, so importing
+the repository copies can change tracked files. The catalog index is stored in
+the application's catalog home.

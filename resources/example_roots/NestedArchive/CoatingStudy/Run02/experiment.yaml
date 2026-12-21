@@ -1,0 +1,9 @@
+schema: 1
+id: ARCH-20261202-coatingstudy-run02
+title: Surface coating study · IR run 02
+status: draft
+tags:
+- coatingstudy
+- ir
+custom_fields:
+  method: IR

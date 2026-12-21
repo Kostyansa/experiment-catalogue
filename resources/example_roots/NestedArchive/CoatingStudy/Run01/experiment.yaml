@@ -1,0 +1,11 @@
+schema: 1
+id: ARCH-20261202-coatingstudy-run01
+title: Surface coating study · XPS run 01
+status: complete
+tags:
+- coatingstudy
+- xps
+custom_fields:
+  method: XPS
+aliases:
+- coatingstudy-baseline

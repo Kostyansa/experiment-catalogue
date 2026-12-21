@@ -1,0 +1,9 @@
+schema: 1
+id: ARCH-20261203-polymerseries-run02
+title: Polymer comparison · Raman run 02
+status: draft
+tags:
+- polymerseries
+- raman
+custom_fields:
+  method: Raman

@@ -1,0 +1,9 @@
+schema: 1
+id: ARCH-20261201-ceramicscreen-run02
+title: Ceramic screening · PXRD run 02
+status: draft
+tags:
+- ceramicscreen
+- pxrd
+custom_fields:
+  method: PXRD

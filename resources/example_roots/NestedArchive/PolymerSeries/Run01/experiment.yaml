@@ -1,0 +1,11 @@
+schema: 1
+id: ARCH-20261203-polymerseries-run01
+title: Polymer comparison · DCS run 01
+status: complete
+tags:
+- polymerseries
+- dcs
+custom_fields:
+  method: DCS
+aliases:
+- polymerseries-baseline
