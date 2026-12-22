@@ -373,6 +373,7 @@ class Catalog:
         ignored = set(ignored_list)
         total = len(folders)
         seen: set[str] = set()
+        # ---
         with self._connect() as conn:
             for index, folder in enumerate(folders):
                 abs_str = str(folder)
@@ -422,6 +423,7 @@ class Catalog:
     ) -> ScanSummary:
         roots = self.list_roots()
         combined = ScanSummary(roots=[root.path for root in roots])
+        # ---
         for root in roots:
             if cancel_event is not None and cancel_event.is_set():
                 combined.cancelled = True
@@ -437,6 +439,7 @@ class Catalog:
             combined.removed += result.removed
             combined.errors.extend(result.errors)
             combined.cancelled = combined.cancelled or result.cancelled
+
         return combined
 
     def rebuild_index(
