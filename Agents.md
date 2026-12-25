@@ -1,5 +1,11 @@
 # Agent Instructions
 
+## Architecture
+
+Read and follow [the architecture guidelines](docs/GUIDELINES.md) before designing,
+implementing, or reviewing changes. Include the link in subagent assignments along
+with the use case, the invariant to preserve, and the expected verification.
+
 ## Linting and Static Analysis
 
 After every major code change, run both Ruff (linting and formatting) and Mypy (static type checking) before considering the task complete. Fix all reported issues.
